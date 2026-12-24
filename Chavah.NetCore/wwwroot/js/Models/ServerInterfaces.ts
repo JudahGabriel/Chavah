@@ -39,6 +39,8 @@
     }
 
     export interface Artist {
+        id?: string;
+        disambiguation?: string | null;
         name: string;
         images: string[];
         bio: string;

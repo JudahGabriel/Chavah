@@ -19,18 +19,30 @@
         showDonationsForArtistsWithoutContactInfo = true;
         minimum = 10;
         dueDonations = new List<DueDonationViewModel>(() => this.getDueDonations());
-        currentTab: "pending" | "new" = "pending";
+        currentTab: "pending" | "new" | "record" = "pending";
         donationAmount = 0;
         donationDisbursementMonth = new Date();
         disburseDonationButtonText: "Disburse" | "Are you sure?" = "Disburse";
         isDisbursing = false;
         hasDisbursed = false;
+        artists: Server.Artist[] = [];
+        isLoadingArtists = false;
+        artistLoadError = "";
+        selectedArtistId: string | null = null;
+        recordedDonationAmount: number | null = null;
+        donorName = "";
+        donorEmail = "";
+        donationDate: Date | null = new Date();
+        isSavingDonation = false;
+        donationSaved = false;
+        donationSaveError = "";
 
         constructor(private readonly artistApi: ArtistApiService) {
         }
 
         $onInit() {
             this.dueDonations.fetch();
+            this.loadArtists();
 
             // Listen for when Paypal calls back to us after successful or failed payment.
             const crossTabCommunicationChannel = new BroadcastChannel("paypal_payment_confirmation");
@@ -52,6 +64,88 @@
                 // We're not a Paypal callback popup. Listen for Paypal callbacks.
                 crossTabCommunicationChannel.addEventListener("message", e => this.paypalOrderConfirmedOrCancelled(e));
             }
+        }
+
+        loadArtists(): ng.IPromise<void> {
+            this.isLoadingArtists = true;
+            this.artistLoadError = "";
+            return this.getArtists()
+                .then(artists => {
+                    this.artists = artists;
+                })
+                .catch(() => {
+                    this.artistLoadError = "Unable to load artists. Please try again.";
+                })
+                .finally(() => {
+                    this.isLoadingArtists = false;
+                });
+        }
+
+        private getArtists(skip = 0): ng.IPromise<Server.Artist[]> {
+            return this.artistApi.getAll("", skip, 256)
+                .then(page => {
+                    const nextSkip = skip + page.items.length;
+                    if (nextSkip < page.total) {
+                        if (page.items.length === 0) {
+                            throw new Error("Artist list ended before all artists were loaded.");
+                        }
+                        return this.getArtists(nextSkip).then(remaining => page.items.concat(remaining));
+                    }
+                    return page.items;
+                });
+        }
+
+        get canSaveDonation(): boolean {
+            const amount = this.recordedDonationAmount;
+            return !this.isSavingDonation
+                && !this.isLoadingArtists
+                && !this.artistLoadError
+                && this.artists.some(a => a.id === this.selectedArtistId)
+                && amount != null
+                && Number.isFinite(amount)
+                && amount > 0
+                && Math.round(amount * 100) / 100 === amount
+                && !!this.donorName
+                && this.donorName.trim().length > 0
+                && !!this.donorEmail
+                && /^[^\s@]+@[^\s@]+$/.test(this.donorEmail.trim())
+                && this.donationDate != null
+                && Number.isFinite(this.donationDate.getTime());
+        }
+
+        saveDonation(): void {
+            if (!this.canSaveDonation || !this.donationDate || !this.selectedArtistId || this.recordedDonationAmount == null) {
+                return;
+            }
+
+            const date = this.donationDate;
+            const month = ("0" + (date.getMonth() + 1)).slice(-2);
+            const day = ("0" + date.getDate()).slice(-2);
+            const donation: Server.Donation = {
+                amount: this.recordedDonationAmount,
+                donorName: this.donorName.trim(),
+                donorEmail: this.donorEmail.trim(),
+                date: `${date.getFullYear()}-${month}-${day}T00:00:00`,
+                distributionDate: null
+            };
+
+            this.isSavingDonation = true;
+            this.donationSaved = false;
+            this.donationSaveError = "";
+            this.artistApi.recordDonation(this.selectedArtistId, donation)
+                .then(() => {
+                    this.donationSaved = true;
+                    this.recordedDonationAmount = null;
+                    this.donorName = "";
+                    this.donorEmail = "";
+                    this.dueDonations.fetch();
+                })
+                .catch(() => {
+                    this.donationSaveError = "Unable to save the donation. Please try again.";
+                })
+                .finally(() => {
+                    this.isSavingDonation = false;
+                });
         }
 
         friendlyDate(dateIso: string) {
