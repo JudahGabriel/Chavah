@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -153,6 +154,47 @@ namespace BitShuva.Chavah.Controllers
                     PlayPercentage = (a.Plays / (double)totalPlays),
                     Disbursement = Math.Round((a.Plays / (decimal)totalPlays) * donations, 2)
                 });
+        }
+
+        [HttpPost]
+        [Authorize(Roles = AppUser.AdminRole)]
+        public async Task<IActionResult> RecordDonation(string artistId, [FromBody] Donation? donation)
+        {
+            if (!ModelState.IsValid
+                || string.IsNullOrWhiteSpace(artistId)
+                || donation == null
+                || !double.IsFinite(donation.Amount)
+                || donation.Amount <= 0
+                || donation.Amount > (double)decimal.MaxValue
+                || donation.Amount != Math.Round(donation.Amount, 2)
+                || string.IsNullOrWhiteSpace(donation.DonorName)
+                || string.IsNullOrWhiteSpace(donation.DonorEmail)
+                || !new EmailAddressAttribute().IsValid(donation.DonorEmail.Trim())
+                || donation.Date == default)
+            {
+                logger.LogWarning("Unable to record donation: invalid donation details");
+                return BadRequest("Provide an artist, a positive dollar amount with at most two decimal places, donor name, valid donor email, and donation date.");
+            }
+
+            var artist = await DbSession.LoadAsync<Artist>(artistId);
+            if (artist == null)
+            {
+                logger.LogWarning("Unable to record donation: artist {artistId} not found", artistId);
+                return NotFound("The selected artist no longer exists.");
+            }
+
+            artist.Donations.Add(new Donation
+            {
+                Amount = donation.Amount,
+                DonorName = donation.DonorName.Trim(),
+                DonorEmail = donation.DonorEmail.Trim(),
+                Date = donation.Date.Date,
+                DistributionDate = null
+            });
+
+            // Return success only after persistence; the base controller logs automatic-save failures.
+            await DbSession.SaveChangesAsync();
+            return Ok();
         }
 
         /// <summary>

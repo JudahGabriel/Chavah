@@ -10,6 +10,7 @@
                     <ul class="nav nav-tabs">
                         <li role="presentation" ng-click="vm.currentTab = 'pending'" ng-class="{ active: vm.currentTab === 'pending' }"><a href="javascript:void(0)">Pending disbursements</a></li>
                         <li role="presentation" ng-click="vm.currentTab = 'new'" ng-class="{ active: vm.currentTab === 'new' }"><a href="javascript:void(0)">New disbursement</a></li>
+                        <li role="presentation" ng-click="vm.currentTab = 'record'" ng-class="{ active: vm.currentTab === 'record' }"><a href="javascript:void(0)">Record donation</a></li>
                     </ul>
 
                     <div ng-show="vm.currentTab === 'pending'">
@@ -67,6 +68,51 @@
                             <p class="text-success" ng-show="vm.hasDisbursedSuccessfully">
                                 <i class="fa fa-check-circle-o"></i> Disbursement distributed successfully
                             </p>
+                        </form>
+                    </div>
+
+                    <div ng-show="vm.currentTab === 'record'">
+                        <h4>Record a donation to an artist</h4>
+                        <p ng-show="vm.isLoadingArtists" role="status">Loading artists...</p>
+                        <div class="alert alert-danger" ng-show="vm.artistLoadError" role="alert">
+                            {{vm.artistLoadError}}
+                            <button type="button" class="btn btn-default btn-sm" ng-click="vm.loadArtists()" ng-disabled="vm.isLoadingArtists">Retry</button>
+                        </div>
+                        <form class="form" name="recordDonationForm" ng-submit="recordDonationForm.$valid && vm.saveDonation()">
+                            <fieldset ng-disabled="vm.isSavingDonation">
+                                <div class="form-group">
+                                    <label for="recordDonationAmount">Amount (USD)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-addon">$</span>
+                                        <input class="form-control" id="recordDonationAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="30.50" ng-model="vm.recordedDonationAmount" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="recordDonationDonorName">Donor name</label>
+                                    <input class="form-control" id="recordDonationDonorName" name="donorName" type="text" ng-model="vm.donorName" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="recordDonationDonorEmail">Donor email</label>
+                                    <input class="form-control" id="recordDonationDonorEmail" name="donorEmail" type="email" ng-model="vm.donorEmail" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="recordDonationDate">Donation date</label>
+                                    <input class="form-control" id="recordDonationDate" name="date" type="date" ng-model="vm.donationDate" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="recordDonationArtist">Artist</label>
+                                    <select class="form-control" id="recordDonationArtist" name="artist" ng-model="vm.selectedArtistId" ng-options="artist.id as (artist.name + (artist.disambiguation ? ' (' + artist.disambiguation + ')' : '')) for artist in vm.artists" ng-disabled="vm.isLoadingArtists || vm.artistLoadError" required>
+                                        <option value="">Select an artist</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-default" ng-disabled="recordDonationForm.$invalid || !vm.canSaveDonation">
+                                    {{vm.isSavingDonation ? 'Saving...' : 'Save'}}
+                                </button>
+                            </fieldset>
+                            <p class="text-success" ng-show="vm.donationSaved" role="status">
+                                <i class="fa fa-check-circle-o"></i> Donation saved successfully
+                            </p>
+                            <p class="text-danger" ng-show="vm.donationSaveError" role="alert">{{vm.donationSaveError}}</p>
                         </form>
                     </div>
                 </div>

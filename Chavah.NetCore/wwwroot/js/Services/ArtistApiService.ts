@@ -46,6 +46,10 @@
             return this.httpApi.post("/api/artists/markDueDonationAsPaid", donation);
         }
 
+        recordDonation(artistId: string, donation: Server.Donation): ng.IPromise<void> {
+            return this.httpApi.post("/api/artists/recordDonation?artistId=" + encodeURIComponent(artistId), donation);
+        }
+
         recordMessiahsMusicFundMonthlyDisbursement(year: number, month: number, donationDollars: number): ng.IPromise<void> {
             const args = {
                 year: year,
