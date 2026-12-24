@@ -29,7 +29,7 @@
     "@types/service_worker_api": "^0.0.9",
     "@typescript-eslint/eslint-plugin": "^5.0.0",
     "@typescript-eslint/parser": "^5.0.0",
-    "@web/dev-server": "^0.1.25",
+    "@web/dev-server": "^1.0.2",
     "concurrently": "^6.3.0",
     "danger": "^13.0.8",
     "eslint": "^8.0.0",
